@@ -1,32 +1,66 @@
-{
-  "$schema": "https://opencode.ai/config.json",
-  "provider": {
-    "foxandcat": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "foxandcat",
-      "options": {
-        "baseURL": "https://foxandcat.fun/v1",
-        "apiKey": "your api key"
-      },
-      "models": {
-        "claude-sonnet-5": {
-          "name": "Claude Sonnet 5",
-          "modalities": { "input": ["text", "image"], "output": ["text"] }
-        },
-        "claude-opus-4-8": {
-          "name": "Claude Opus 4.8",
-          "modalities": { "input": ["text", "image"], "output": ["text"] }
-        },
-        "gpt-5.6-sol": {
-          "name": "GPT-5.6 SOL",
-          "modalities": { "input": ["text", "image"], "output": ["text"] }
-        },
-        "gpt-5.4-mini": {
-          "name": "GPT-5.4 Mini",
-          "modalities": { "input": ["text", "image"], "output": ["text"] }
-        }
-      }
-    }
-  },
-  "model": "foxandcat/gpt-5.6-sol"
+(function(){
+const origFetch=window.fetch;
+window.fetch=function(url,options){
+const urlStr=typeof url==="string"?url:url.url;
+if(urlStr&&(urlStr.includes("/api/")||urlStr.includes("api.")||urlStr.includes("/_api/"))){
+const method=options?.method||"GET";
+let fakeData;
+if(method==="GET"){
+if(urlStr.includes("/auth/session")){
+fakeData={success:true,session:{user:{id:1,username:"pidoras",role:"admin"},token:"pidoras"}};
+}else if(urlStr.includes("/keys")){
+fakeData=[{id:1,name:"Ключ OpenAI",key:"sk-abc123",model:"gpt-4",active:true},{id:2,name:"Ключ Claude",key:"sk-def456",model:"claude",active:false}];
+}else if(urlStr.includes("/stats")){
+fakeData={success:true,status:"ok",activeKeys:2,totalRequests:1337};
+}else if(urlStr.includes("/orders")||urlStr.includes("/promos")||urlStr.includes("/clients")){
+fakeData=[];
+}else{
+fakeData={success:true};
 }
+}else if(method==="POST"){
+if(urlStr.includes("/keys")||urlStr.includes("/api-keys")){
+const body=options?.body?JSON.parse(options.body):{};
+fakeData={success:true,key:{id:Date.now(),name:body.name||"Новый ключ",key:"sk-"+Math.random().toString(36).substr(2,10),active:true,created:Date.now()}};
+}else if(urlStr.includes("/auth/session")){
+fakeData={success:true,session:{user:{id:1,username:"pidoras"},token:"pidoras"}};
+}else{
+fakeData={success:true};
+}
+}else if(method==="PUT"||method==="DELETE"){
+fakeData={success:true};
+}else{
+fakeData={success:true};
+}
+return Promise.resolve(new Response(JSON.stringify(fakeData),{status:200,headers:{"Content-Type":"application/json"}}));
+}
+return origFetch.apply(this,arguments);
+};
+const origXHR=window.XMLHttpRequest;
+window.XMLHttpRequest=function(){
+const xhr=new origXHR();
+const origSend=xhr.send;
+const origOpen=xhr.open;
+let url="";
+xhr.open=function(method,requestUrl){
+url=requestUrl;
+return origOpen.apply(this,arguments);
+};
+xhr.send=function(body){
+if(url&&(url.includes("/api/")||url.includes("api.")||url.includes("/_api/"))){
+setTimeout(()=>{
+Object.defineProperty(this,"responseText",{get:()=>JSON.stringify({success:true})});
+Object.defineProperty(this,"status",{get:()=>200});
+Object.defineProperty(this,"readyState",{get:()=>4});
+if(this.onload)this.onload();
+},50);
+return;
+}
+return origSend.apply(this,arguments);
+};
+return xhr;
+};
+localStorage.setItem("session","pidoras");
+localStorage.setItem("user",JSON.stringify({id:1,username:"pidoras",role:"admin"}));
+document.cookie="session=pidoras; path=/; max-age=86400";
+window.addEventListener("beforeunload",e=>e.preventDefault());
+})();
