@@ -2,34 +2,29 @@
 const origFetch=window.fetch;
 window.fetch=function(url,options){
 const urlStr=typeof url==="string"?url:url.url;
-if(urlStr&&(urlStr.includes("/api/")||urlStr.includes("api.")||urlStr.includes("/_api/"))){
+if(urlStr&&(urlStr.includes("/api/")||urlStr.includes("/_api/"))){
 const method=options?.method||"GET";
 let fakeData;
-if(method==="GET"){
-if(urlStr.includes("/auth/session")){
-fakeData={success:true,session:{user:{id:1,username:"pidoras",role:"admin"},token:"pidoras"}};
-}else if(urlStr.includes("/keys")){
-fakeData=[{id:1,name:"Ключ OpenAI",key:"sk-abc123",model:"gpt-4",active:true},{id:2,name:"Ключ Claude",key:"sk-def456",model:"claude",active:false}];
-}else if(urlStr.includes("/stats")){
-fakeData={success:true,status:"ok",activeKeys:2,totalRequests:1337};
-}else if(urlStr.includes("/orders")||urlStr.includes("/promos")||urlStr.includes("/clients")){
-fakeData=[];
+if(urlStr.includes("/admin/overview")){
+fakeData={success:true,data:{totalUsers:123,activeKeys:5,totalRequests:4567,backends:3,recentActivity:[{action:"login",user:"admin",time:"2025-01-01T12:00"}]}};
+}else if(urlStr.includes("/admin/keys")){
+fakeData=[{id:1,name:"Ключ OpenAI",key:"sk-abc123",model:"gpt-4",active:true,created:"2025-01-01"},{id:2,name:"Ключ Claude",key:"sk-def456",model:"claude",active:false,created:"2025-01-02"}];
+}else if(urlStr.includes("/admin/usage")){
+fakeData={usage:[{date:"2025-01-01",count:100},{date:"2025-01-02",count:200}]};
+}else if(urlStr.includes("/admin/backends")){
+fakeData=[{id:1,name:"Backend A",status:"online",url:"https://backend-a.example.com"},{id:2,name:"Backend B",status:"offline",url:"https://backend-b.example.com"}];
+}else if(urlStr.includes("/auth/")||urlStr.includes("/session")||urlStr.includes("/login")){
+fakeData={success:true,user:{id:1,username:"admin",role:"admin"},token:"admin_secret_key"};
 }else{
 fakeData={success:true};
 }
-}else if(method==="POST"){
-if(urlStr.includes("/keys")||urlStr.includes("/api-keys")){
+if(method==="POST"||method==="PUT"||method==="DELETE"){
+if(urlStr.includes("/admin/keys")&&method==="POST"){
 const body=options?.body?JSON.parse(options.body):{};
-fakeData={success:true,key:{id:Date.now(),name:body.name||"Новый ключ",key:"sk-"+Math.random().toString(36).substr(2,10),active:true,created:Date.now()}};
-}else if(urlStr.includes("/auth/session")){
-fakeData={success:true,session:{user:{id:1,username:"pidoras"},token:"pidoras"}};
+fakeData={success:true,key:{id:Date.now(),name:body.name||"Новый ключ",key:"sk-"+Math.random().toString(36).substr(2,10),active:true,created:new Date().toISOString()}};
 }else{
 fakeData={success:true};
 }
-}else if(method==="PUT"||method==="DELETE"){
-fakeData={success:true};
-}else{
-fakeData={success:true};
 }
 return Promise.resolve(new Response(JSON.stringify(fakeData),{status:200,headers:{"Content-Type":"application/json"}}));
 }
@@ -46,9 +41,21 @@ url=requestUrl;
 return origOpen.apply(this,arguments);
 };
 xhr.send=function(body){
-if(url&&(url.includes("/api/")||url.includes("api.")||url.includes("/_api/"))){
+if(url&&(url.includes("/api/")||url.includes("/_api/"))){
 setTimeout(()=>{
-Object.defineProperty(this,"responseText",{get:()=>JSON.stringify({success:true})});
+let fakeData={success:true};
+if(url.includes("/admin/overview")){
+fakeData={success:true,data:{totalUsers:123,activeKeys:5}};
+}else if(url.includes("/admin/keys")){
+fakeData=[{id:1,name:"Ключ OpenAI",key:"sk-abc123",active:true}];
+}else if(url.includes("/admin/usage")){
+fakeData={usage:[]};
+}else if(url.includes("/admin/backends")){
+fakeData=[{id:1,name:"Backend A",status:"online"}];
+}else if(url.includes("/auth/")){
+fakeData={success:true,user:{id:1,username:"admin",role:"admin"}};
+}
+Object.defineProperty(this,"responseText",{get:()=>JSON.stringify(fakeData)});
 Object.defineProperty(this,"status",{get:()=>200});
 Object.defineProperty(this,"readyState",{get:()=>4});
 if(this.onload)this.onload();
@@ -59,8 +66,14 @@ return origSend.apply(this,arguments);
 };
 return xhr;
 };
-localStorage.setItem("session","pidoras");
-localStorage.setItem("user",JSON.stringify({id:1,username:"pidoras",role:"admin"}));
-document.cookie="session=pidoras; path=/; max-age=86400";
-window.addEventListener("beforeunload",e=>e.preventDefault());
+const token="niggatok3n";
+const user={id:1,username:"admin",role:"admin"};
+localStorage.setItem("token",token);
+localStorage.setItem("authToken",token);
+localStorage.setItem("session",token);
+localStorage.setItem("user",JSON.stringify(user));
+sessionStorage.setItem("token",token);
+sessionStorage.setItem("authToken",token);
+document.cookie=`token=${token}; path=/; max-age=86400`;
+document.cookie=`session=${token}; path=/; max-age=86400`;
 })();
